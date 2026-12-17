@@ -652,3 +652,50 @@ final class AccessibilityTimeValueTests: XCTestCase {
         XCTAssertEqual(SleepManager.accessibilityTimeValue(seconds: 61), "1 min")
     }
 }
+
+// MARK: - TimeInputBox Helper Tests (Custom timer stepper fix)
+//
+// The @FocusState / first-responder half of the fix (stepping while the field
+// is focused must update the displayed text) is view-runtime behaviour and
+// cannot be exercised with plain XCTest; it is covered by the helpers below,
+// which are everything `TimeInputBox.step(_:)` is built from.
+
+final class TimeInputBoxHelperTests: XCTestCase {
+
+    private let range = 0...99
+
+    // Stepping
+
+    func testStepIncrementsAndDecrements() {
+        XCTAssertEqual(TimeInputBox.steppedValue(0, delta: +1, range: range), 1)
+        XCTAssertEqual(TimeInputBox.steppedValue(1, delta: -1, range: range), 0)
+    }
+
+    func testStepWrapsAroundRangeBounds() {
+        XCTAssertEqual(TimeInputBox.steppedValue(99, delta: +1, range: range), 0)
+        XCTAssertEqual(TimeInputBox.steppedValue(0, delta: -1, range: range), 99)
+    }
+
+    // Display formatting (what the stepper writes back into the field)
+
+    func testDisplayTextIsZeroPadded() {
+        XCTAssertEqual(TimeInputBox.displayText(for: 0), "00")
+        XCTAssertEqual(TimeInputBox.displayText(for: 1), "01")
+        XCTAssertEqual(TimeInputBox.displayText(for: 9), "09")
+        XCTAssertEqual(TimeInputBox.displayText(for: 99), "99")
+    }
+
+    // Typing (handleTextChange digit filtering)
+
+    func testFilteredDigitsKeepTwoDigitTyping() {
+        XCTAssertEqual(TimeInputBox.filteredDigits("1"), "1")
+        XCTAssertEqual(TimeInputBox.filteredDigits("12"), "12")
+    }
+
+    func testFilteredDigitsDropNonDigitsAndExtraDigits() {
+        XCTAssertEqual(TimeInputBox.filteredDigits("1a"), "1")
+        XCTAssertEqual(TimeInputBox.filteredDigits("1a2b"), "12")
+        XCTAssertEqual(TimeInputBox.filteredDigits("012"), "01")
+        XCTAssertEqual(TimeInputBox.filteredDigits(""), "")
+    }
+}

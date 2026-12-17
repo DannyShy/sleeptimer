@@ -240,7 +240,9 @@ struct ContentView: View {
 
 // MARK: - Time Input Box
 
-private struct TimeInputBox: View {
+// Internal (not private) so the pure helpers below are reachable from
+// SleepTimerTests via @testable.
+struct TimeInputBox: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
     let label: String
@@ -267,15 +269,15 @@ private struct TimeInputBox: View {
                     .accessibilityValue("\(value)")
                     .accessibilityAdjustableAction { direction in
                         switch direction {
-                        case .increment: wrap(+1)
-                        case .decrement: wrap(-1)
+                        case .increment: step(+1)
+                        case .decrement: step(-1)
                         @unknown default: break
                         }
                     }
 
                 VStack(spacing: 2) {
-                    stepButton("chevron.up", label: increaseLabel) { wrap(+1) }
-                    stepButton("chevron.down", label: decreaseLabel) { wrap(-1) }
+                    stepButton("chevron.up", label: increaseLabel) { step(+1) }
+                    stepButton("chevron.down", label: decreaseLabel) { step(-1) }
                 }
             }
             .padding(.horizontal, 12)
@@ -291,18 +293,18 @@ private struct TimeInputBox: View {
                 .foregroundStyle(.secondary)
                 .tracking(1)
         }
-        .onAppear { text = String(format: "%02d", value) }
+        .onAppear { text = Self.displayText(for: value) }
         .onChange(of: text) { handleTextChange() }
         .onChange(of: isFocused) { _, focused in
             if !focused { formatText() }
         }
         .onChange(of: value) {
-            if !isFocused { text = String(format: "%02d", value) }
+            if !isFocused { text = Self.displayText(for: value) }
         }
     }
 
     private func handleTextChange() {
-        let filtered = String(text.filter(\.isNumber).prefix(2))
+        let filtered = Self.filteredDigits(text)
         if filtered != text { text = filtered; return }
         if let num = Int(filtered) {
             value = min(num, range.upperBound)
@@ -312,7 +314,7 @@ private struct TimeInputBox: View {
     }
 
     private func formatText() {
-        text = String(format: "%02d", value)
+        text = Self.displayText(for: value)
     }
 
     private func stepButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
@@ -328,10 +330,35 @@ private struct TimeInputBox: View {
     }
 
     private func wrap(_ delta: Int) {
+        value = Self.steppedValue(value, delta: delta, range: range)
+    }
+
+    /// Single entry point for every step interaction (stepper buttons and the
+    /// accessibility adjustable action). While the field is focused, the
+    /// `onChange(of: value)` sync deliberately does nothing to protect
+    /// in-progress typing — so stepping must commit the edit (drop focus) and
+    /// update the displayed text itself.
+    private func step(_ delta: Int) {
+        isFocused = false
+        wrap(delta)
+        text = Self.displayText(for: value)
+    }
+
+    // MARK: - Pure helpers (unit-tested)
+
+    static func steppedValue(_ value: Int, delta: Int, range: ClosedRange<Int>) -> Int {
         let next = value + delta
-        if next > range.upperBound { value = range.lowerBound }
-        else if next < range.lowerBound { value = range.upperBound }
-        else { value = next }
+        if next > range.upperBound { return range.lowerBound }
+        if next < range.lowerBound { return range.upperBound }
+        return next
+    }
+
+    static func displayText(for value: Int) -> String {
+        String(format: "%02d", value)
+    }
+
+    static func filteredDigits(_ text: String) -> String {
+        String(text.filter(\.isNumber).prefix(2))
     }
 }
 
