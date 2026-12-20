@@ -1,0 +1,6 @@
+- Now available in Portuguese (Brazil).
+- Doze now follows your Mac's language automatically. If you have chosen a language in Settings, your choice is kept.
+- Improved VoiceOver support in the menu bar popover, Settings, and the sleep warning.
+- The sleep warning now gets keyboard focus even when another app is in front - press Return or Esc to cancel the timer.
+- Fixed: the popover now closes when you click outside it.
+- Smaller fixes and improvements.
